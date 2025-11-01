@@ -1,0 +1,378 @@
+<!doctype html>\n<html lang="ru"><head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Letter Battle — игра на количество букв</title>
+  <style>
+    :root{--bg:#0f1724;--card:#0b1220;--accent:#7c3aed;--muted:#94a3b8;--glass:rgba(255,255,255,0.03)}
+    html,body{height:100%;margin:0;font-family:Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial}
+    body{background:linear-gradient(180deg,#071026 0%, #081128 60%);color:#e6eef8;padding:20px;box-sizing:border-box}
+    .container{max-width:980px;margin:0 auto}
+    header{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+    h1{font-size:20px;margin:0}
+    .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));padding:16px;border-radius:12px;box-shadow:0 6px 18px rgba(2,6,23,0.6);}
+    .flex{display:flex;gap:12px}
+    input,button,select,textarea{font:inherit}
+    .players{margin-top:12px;display:grid;grid-template-columns:1fr 120px;gap:8px;align-items:center}
+    .player-input{padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit}
+    .btn{padding:8px 12px;border-radius:8px;border:none;background:var(--accent);color:white;cursor:pointer}
+    .btn-ghost{background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--muted);padding:8px 10px;border-radius:8px;cursor:pointer}
+    .controls{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+    .q-list{max-height:160px;overflow:auto;padding:8px;border-radius:8px;background:var(--glass);border:1px solid rgba(255,255,255,0.02)}
+    .table{margin-top:12px;width:100%;border-collapse:collapse}
+    .table th,.table td{padding:8px;border-bottom:1px solid rgba(255,255,255,0.03);text-align:left}
+    .center{text-align:center}
+    .small{font-size:13px;color:var(--muted)}
+    .answer-row{display:flex;gap:8px;margin-top:8px}
+    .answer-input{flex:1;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit}
+    .round-indicator{margin-top:12px;display:flex;gap:12px;align-items:center}
+    .scores{margin-top:12px}
+    footer{margin-top:18px;color:var(--muted);font-size:13px}
+    @media(max-width:680px){.questions{grid-template-columns:1fr} .players{grid-template-columns:1fr} }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="card" style="padding:10px;display:flex;align-items:center;gap:10px">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 2L15 8H9L12 2Z" fill="white" opacity="0.12"></path><path d="M12 22L9 16H15L12 22Z" fill="white" opacity="0.08"></path></svg>
+      </div>
+      <div style="flex:1">
+        <h1>Letter Battle — игра на количество букв</h1>
+        <div class="small">Я задаю темы, каждый вводит ответ — побеждает тот, у кого больше суммарных букв (только буквы считаются).</div>
+      </div>
+      <div>
+        <button id="downloadBtn" class="btn">Скачать HTML</button>
+      </div>
+    </header>
+
+    <section class="card">
+      <div style="display:flex;gap:12px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap">
+        <div style="flex:1;min-width:260px;margin-right:12px">
+          <div class="small">Игроки (редактируйте имена):</div>
+          <div class="players" id="playersGrid"><input class="player-input"><div class="small center" style="padding-left: 6px;">0</div><input class="player-input"><div class="small center" style="padding-left: 6px;">0</div><input class="player-input"><div class="small center" style="padding-left: 6px;">0</div></div>
+          <div class="controls">
+            <button id="resetPlayers" class="btn-ghost">Сбросить имена</button>
+          </div>
+        </div>
+        <div style="width:320px">
+          <div class="small">Настройки раундов</div>
+          <div style="margin-top:8px;display:flex;gap:8px;align-items:center">
+            <label class="small">Раундов:</label>
+            <select id="roundsSelect" class="player-input">
+              <option>3</option>
+              <option selected="">5</option>
+              <option>7</option>
+              <option>10</option>
+            </select>
+          </div>
+          <div style="margin-top:8px;">
+            <div class="small">Уровень вопросов:</div>
+            <select id="levelSelect" class="player-input" style="margin-top:6px">
+              <option value="easy" selected="">Лёгкий</option>
+              <option value="medium">Средний</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="round-indicator">
+        <div class="small">Раунд: <strong id="roundNum">1</strong> / <strong id="totalRounds">5</strong></div>
+        <div class="small">Текущий вопрос:</div>
+        <div id="currentQ" style="flex:1;background:var(--glass);padding:8px;border-radius:8px" data-q="Название солнечного дня (сложно и красиво)">Название солнечного дня (сложно и красиво)</div>
+      </div>
+
+      <div style="margin-top:12px">
+        <div class="small">Вводы игроков для этого раунда (нажмите Enter или кнопку 'Отправить'):</div>
+        <div id="answersArea"><div class="answer-row"><input placeholder="Игрок 1 — ваш ответ" class="answer-input"><div class="small" style="min-width: 110px; text-align: right;">Букв: 0</div></div><div class="answer-row"><input placeholder="Игрок 2 — ваш ответ" class="answer-input"><div class="small" style="min-width: 110px; text-align: right;">Букв: 0</div></div><div class="answer-row"><input placeholder="Игрок 3 — ваш ответ" class="answer-input"><div class="small" style="min-width: 110px; text-align: right;">Букв: 0</div></div></div>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button id="submitRound" class="btn">Отправить ответы раунда</button>
+          <button id="nextRound" class="btn-ghost">Пропустить / следующий вопрос</button>
+          <button id="resetGame" class="btn-ghost">Сбросить игру</button>
+        </div>
+      </div>
+
+      <div class="scores" id="scoresArea"><table class="table"><thead><tr><th>Игрок</th><th class="center">Очки (сумма букв)</th><th class="center">Лучший ответ</th></tr></thead><tbody><tr><td>Игрок 1</td><td class="center">0</td><td class="center">0</td></tr><tr><td>Игрок 2</td><td class="center">0</td><td class="center">0</td></tr><tr><td>Игрок 3</td><td class="center">0</td><td class="center">0</td></tr></tbody></table></div>
+    </section>
+
+    <footer class="small">Подсчёт: учитываются только буквы (латиница и кириллица). Пробелы, цифры и знаки пунктуации игнорируются.</footer>
+  </div>
+
+<script>
+// Pool of questions (easy and medium)
+const easyQuestions = [
+  'Назовите фрукт',
+  'Придумайте имя для домашнего кота',
+  'Название солнечного дня (сложно и красиво)',
+  'Придумайте вид сладости',
+  'Придумайте название кафе',
+  'Придумайте короткое название для команды',
+  'Придумайте название для парка',
+  'Название для маленькой реки',
+  'Придумайте название для нового приложения',
+  'Название для детской игрушки'
+];
+
+const mediumQuestions = [
+  'Придумайте эпическое название для книги',
+  'Придумайте необычное название для города',
+  'Придумайте название для научного открытия',
+  'Придумайте сложное слово для вымышленного заклинания',
+  'Придумайте название для планеты со своей атмосферой',
+  'Придумайте название для музыкального альбома',
+  'Придумайте романтический эпитет для утра',
+  'Придумайте название для тайного общества',
+  'Придумайте название для древнего памятника',
+  'Придумайте загадочное имя для корабля'
+];
+
+// State
+const state = {
+  players: [
+    {name: 'Игрок 1', total:0, answers:[]},
+    {name: 'Игрок 2', total:0, answers:[]},
+    {name: 'Игрок 3', total:0, answers:[]}
+  ],
+  round:1,
+  totalRounds:5,
+  level: 'easy',
+  usedQuestions: []
+};
+
+// Helpers
+function onlyLettersCount(s){
+  if(!s) return 0;
+  const matches = s.match(/[A-Za-zА-Яа-яЁё]/g);
+  return matches ? matches.length : 0;
+}
+
+function pickRandomQuestion(){
+  const pool = state.level === 'easy' ? easyQuestions.slice() : mediumQuestions.slice();
+  // exclude used
+  const available = pool.filter(q => !state.usedQuestions.includes(q));
+  if(available.length === 0){
+    state.usedQuestions = [];
+    return pickRandomQuestion(); // reset if exhausted
+  }
+  const q = available[Math.floor(Math.random()*available.length)];
+  state.usedQuestions.push(q);
+  return q;
+}
+
+// DOM refs
+const playersGrid = document.getElementById('playersGrid');
+const roundNum = document.getElementById('roundNum');
+const totalRoundsEl = document.getElementById('totalRounds');
+const currentQ = document.getElementById('currentQ');
+const answersArea = document.getElementById('answersArea');
+const submitRoundBtn = document.getElementById('submitRound');
+const nextRoundBtn = document.getElementById('nextRound');
+const scoresArea = document.getElementById('scoresArea');
+const roundsSelect = document.getElementById('roundsSelect');
+const levelSelect = document.getElementById('levelSelect');
+const resetPlayersBtn = document.getElementById('resetPlayers');
+const resetGameBtn = document.getElementById('resetGame');
+const downloadBtn = document.getElementById('downloadBtn');
+
+function init(){
+  totalRoundsEl.textContent = state.totalRounds;
+  roundsSelect.value = String(state.totalRounds);
+  levelSelect.value = state.level;
+  renderPlayersGrid();
+  renderCurrentQuestion();
+  renderAnswersInputs();
+  renderScores();
+}
+
+function renderPlayersGrid(){
+  playersGrid.innerHTML='';
+  state.players.forEach((p, idx)=>{
+    const nameInput = document.createElement('input');
+    nameInput.value = p.name;
+    nameInput.className='player-input';
+    nameInput.addEventListener('input', ()=>{ p.name = nameInput.value || ('Игрок '+(idx+1)); renderAnswersInputs(); renderScores(); });
+    const total = document.createElement('div');
+    total.textContent = p.total||0;
+    total.className='small center';
+    total.style.paddingLeft='6px';
+    playersGrid.appendChild(nameInput);
+    playersGrid.appendChild(total);
+  });
+}
+
+resetPlayersBtn.addEventListener('click', ()=>{
+  state.players[0].name='Игрок 1';
+  state.players[1].name='Игрок 2';
+  state.players[2].name='Игрок 3';
+  state.players.forEach(p=>{ p.total=0; p.answers=[]; p._pending=''; });
+  state.round=1;
+  state.usedQuestions=[];
+  renderPlayersGrid(); renderAnswersInputs(); renderScores(); renderCurrentQuestion();
+});
+
+roundsSelect.addEventListener('change', ()=>{
+  state.totalRounds = parseInt(roundsSelect.value)||5;
+  totalRoundsEl.textContent = state.totalRounds;
+});
+
+levelSelect.addEventListener('change', ()=>{
+  state.level = levelSelect.value;
+  state.usedQuestions = [];
+  renderCurrentQuestion(true);
+});
+
+function renderCurrentQuestion(forceNew){
+  if(forceNew || !currentQ.dataset.q){
+    const q = pickRandomQuestion();
+    currentQ.textContent = q;
+    currentQ.dataset.q = q;
+  } else {
+    currentQ.textContent = currentQ.dataset.q;
+  }
+  roundNum.textContent = state.round;
+  totalRoundsEl.textContent = state.totalRounds;
+}
+
+function renderAnswersInputs(){
+  answersArea.innerHTML='';
+  state.players.forEach((p, idx)=>{
+    const row = document.createElement('div'); row.className='answer-row';
+    const inp = document.createElement('input'); inp.placeholder = p.name+' — ваш ответ'; inp.className='answer-input'; inp.value = p._pending || '';
+    inp.addEventListener('input', ()=>{ p._pending = inp.value; hint.textContent = 'Букв: ' + onlyLettersCount(inp.value); });
+    inp.addEventListener('keydown', (e)=>{ if(e.key==='Enter'){ submitRoundBtn.click(); } });
+    const hint = document.createElement('div'); hint.style.minWidth='110px'; hint.style.textAlign='right'; hint.className='small'; hint.textContent = 'Букв: ' + onlyLettersCount(inp.value);
+    row.appendChild(inp); row.appendChild(hint);
+    answersArea.appendChild(row);
+  });
+}
+
+function renderScores(){
+  scoresArea.innerHTML='';
+  const table = document.createElement('table'); table.className='table';
+  const thead = document.createElement('thead'); thead.innerHTML='<tr><th>Игрок</th><th class="center">Очки (сумма букв)</th><th class="center">Лучший ответ</th></tr>';
+  table.appendChild(thead);
+  const tbody = document.createElement('tbody');
+  state.players.forEach(p=>{
+    const tr = document.createElement('tr');
+    const nameTd = document.createElement('td'); nameTd.textContent = p.name || '—';
+    const totalTd = document.createElement('td'); totalTd.className='center'; totalTd.textContent = p.total||0;
+    const best = (p.answers && p.answers.reduce((a,b)=>Math.max(a, onlyLettersCount(b)),0)) || 0;
+    const bestTd = document.createElement('td'); bestTd.className='center'; bestTd.textContent = best;
+    tr.appendChild(nameTd); tr.appendChild(totalTd); tr.appendChild(bestTd);
+    tbody.appendChild(tr);
+  });
+  table.appendChild(tbody);
+  scoresArea.appendChild(table);
+}
+
+submitRoundBtn.addEventListener('click', ()=>{
+  // collect answers
+  const answers = state.players.map(p => (p._pending||'').trim());
+  if(answers.every(a=>a==='')){
+    if(!confirm('Похоже, никто не ввёл ответ. Отправить пустые ответы?')) return;
+  }
+  const counts = answers.map(a=>onlyLettersCount(a));
+  state.players.forEach((p,i)=>{ p.answers[p.answers.length] = answers[i]; p.total = (p.total||0) + counts[i]; p._pending = ''; });
+  showRoundResults(currentQ.dataset.q || ('Раунд '+state.round), answers, counts);
+  renderPlayersGrid(); renderAnswersInputs(); renderScores();
+  state.round++;
+  if(state.round > state.totalRounds){
+    finishGame();
+  } else {
+    // set next question
+    currentQ.dataset.q = '';
+    renderCurrentQuestion(true);
+  }
+});
+
+nextRoundBtn.addEventListener('click', ()=>{
+  // skip current question without scoring
+  state.round++;
+  if(state.round > state.totalRounds){
+    finishGame();
+  } else {
+    currentQ.dataset.q = '';
+    renderCurrentQuestion(true);
+    renderAnswersInputs();
+  }
+});
+
+function showRoundResults(qtext, answers, counts){
+  const dialog = document.createElement('div'); dialog.className='card'; dialog.style.marginTop='12px';
+  const title = document.createElement('div'); title.innerHTML = '<strong>Результаты раунда '+(state.round)+'</strong> — «'+qtext+'»'; dialog.appendChild(title);
+  const table = document.createElement('table'); table.className='table'; const tbody=document.createElement('tbody');
+  state.players.forEach((p,i)=>{
+    const tr=document.createElement('tr'); tr.innerHTML = '<td>'+ (p.name||'—') +'</td><td>'+ (answers[i]||'—') +'</td><td class="center">'+counts[i] +'</td>'; tbody.appendChild(tr);
+  });
+  table.appendChild(tbody); dialog.appendChild(table);
+  scoresArea.parentNode.insertBefore(dialog, scoresArea.nextSibling);
+  setTimeout(()=>{ try{ dialog.remove(); }catch(e){} }, 9000);
+}
+
+function finishGame(){
+  const max = Math.max(...state.players.map(p=>p.total||0));
+  const winners = state.players.filter(p=> (p.total||0) === max);
+  const finishCard = document.createElement('div'); finishCard.className='card'; finishCard.style.marginTop='12px';
+  const title = document.createElement('div'); title.innerHTML = '<strong>Итог игры</strong>'; finishCard.appendChild(title);
+  const list = document.createElement('div'); list.style.marginTop='8px';
+  state.players.forEach(p=>{ const d = document.createElement('div'); d.textContent = p.name + ' — ' + (p.total||0) + ' очков'; list.appendChild(d); });
+  finishCard.appendChild(list);
+  const winnerText = document.createElement('div'); winnerText.style.marginTop='8px';
+  if(winners.length===1){
+    winnerText.innerHTML = '<strong>Победитель: '+winners[0].name+' (+'+max+' букв)</strong>';
+  } else {
+    winnerText.innerHTML = '<strong>Ничья между: '+winners.map(w=>w.name).join(', ') +'</strong>';
+    const tbBtn = document.createElement('button'); tbBtn.className='btn'; tbBtn.style.marginLeft='12px'; tbBtn.textContent='Внезапный тай-брейк';
+    tbBtn.addEventListener('click', ()=>{ startTiebreak(winners); tbBtn.disabled=true; });
+    winnerText.appendChild(tbBtn);
+  }
+  finishCard.appendChild(winnerText);
+  scoresArea.parentNode.insertBefore(finishCard, scoresArea.nextSibling);
+}
+
+function startTiebreak(winners){
+  const q = prompt('Введите решающий вопрос (или оставьте пустым):') || 'Придумайте самый длинный возможный ответ на тему: \"опишите предмет\"';
+  const tbCard = document.createElement('div'); tbCard.className='card'; tbCard.style.marginTop='12px';
+  tbCard.innerHTML = '<div><strong>Тай-брейк</strong> — '+q+'</div>';
+  const players = winners.map(w => ({name:w.name}));
+  players.forEach(p=>{
+    const row = document.createElement('div'); row.style.display='flex'; row.style.gap='8px'; row.style.marginTop='8px';
+    const inp = document.createElement('input'); inp.className='answer-input'; inp.placeholder = p.name + ' — ответ для тай-брейка';
+    const hint = document.createElement('div'); hint.className='small'; hint.style.minWidth='80px'; hint.textContent='Букв: 0';
+    inp.addEventListener('input', ()=>{ hint.textContent = 'Букв: ' + onlyLettersCount(inp.value); });
+    row.appendChild(inp); row.appendChild(hint); tbCard.appendChild(row);
+  });
+  const go = document.createElement('button'); go.className='btn'; go.textContent='Подвести итог тай-брейка'; go.style.marginTop='8px';
+  go.addEventListener('click', ()=>{
+    const inputs = Array.from(tbCard.querySelectorAll('input'));
+    const counts = inputs.map(i=>onlyLettersCount(i.value.trim()));
+    const max = Math.max(...counts);
+    const win = []; inputs.forEach((i,idx)=>{ if(counts[idx]===max) win.push(players[idx].name); });
+    alert('Победитель тай-брейка: ' + win.join(', ') + ' (букв: '+max+')');
+    tbCard.remove();
+  });
+  tbCard.appendChild(go);
+  scoresArea.parentNode.insertBefore(tbCard, scoresArea.nextSibling);
+}
+
+resetGameBtn.addEventListener('click', ()=>{
+  if(!confirm('Сбросить игру и всё очки?')) return;
+  state.players.forEach(p=>{ p.total=0; p.answers=[]; p._pending=''; });
+  state.round = 1;
+  state.usedQuestions = [];
+  renderPlayersGrid(); renderAnswersInputs(); renderScores(); renderCurrentQuestion(true);
+});
+
+downloadBtn.addEventListener('click', ()=>{
+  const doctype = '<!doctype html>';
+  const html = doctype + '\\n' + document.documentElement.outerHTML;
+  const blob = new Blob([html], {type:'text/html'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = 'letter-battle-full.html'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+});
+
+// Init
+init();
+</script>
+
+
+</body></html>
